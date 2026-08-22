@@ -28,6 +28,31 @@ function firstUsableUrl(...values: Array<string | undefined>): string | undefine
   return undefined;
 }
 
+function isLocalDevelopmentUrl(url: URL): boolean {
+  return url.hostname === "localhost"
+    || url.hostname === "127.0.0.1"
+    || url.hostname === "[::1]";
+}
+
+export function resolveGoogleOAuthUrls(input: {
+  requestUrl: string;
+  configuredAppUrl?: string;
+  configuredCallbackUrl?: string;
+}): { appUrl: string; callbackUrl: string } {
+  const requestUrl = new URL(input.requestUrl);
+  if (isLocalDevelopmentUrl(requestUrl)) {
+    return {
+      appUrl: requestUrl.origin,
+      callbackUrl: `${requestUrl.origin}/api/auth/google/callback`,
+    };
+  }
+
+  const appUrl = firstUsableUrl(input.configuredAppUrl) || requestUrl.origin;
+  const callbackUrl = firstUsableUrl(input.configuredCallbackUrl)
+    || `${appUrl}/api/auth/google/callback`;
+  return { appUrl, callbackUrl };
+}
+
 export async function googleOAuth(request: Request): Promise<Google> {
   let cloudflareEnv: Partial<CloudflareEnv> = {};
   try {
@@ -43,10 +68,12 @@ export async function googleOAuth(request: Request): Promise<Google> {
     throw new Error("Google OAuth não configurado.");
   }
 
-  const appUrl = firstUsableUrl(cloudflareEnv.APP_URL, process.env.APP_URL) || new URL(request.url).origin;
-  const callback = firstUsableUrl(cloudflareEnv.GOOGLE_CALLBACK_URL, process.env.GOOGLE_CALLBACK_URL)
-    || `${appUrl}/api/auth/google/callback`;
-  return new Google(clientId, clientSecret, callback);
+  const { callbackUrl } = resolveGoogleOAuthUrls({
+    requestUrl: request.url,
+    configuredAppUrl: firstUsableUrl(cloudflareEnv.APP_URL, process.env.APP_URL),
+    configuredCallbackUrl: firstUsableUrl(cloudflareEnv.GOOGLE_CALLBACK_URL, process.env.GOOGLE_CALLBACK_URL),
+  });
+  return new Google(clientId, clientSecret, callbackUrl);
 }
 
 export async function loadGoogleIdentity(accessToken: string): Promise<GoogleIdentity> {

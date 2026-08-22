@@ -19,6 +19,14 @@ type CaktoOffer = {
   detail?: string;
 };
 
+export type VerifiedCaktoOrder = {
+  id: string;
+  status: string;
+  paymentMethod: string;
+  baseAmount: number | string;
+  productId: string | undefined;
+};
+
 function offerName(reservationId: string): string {
   return `Mural · compra ${reservationId}`;
 }
@@ -143,4 +151,29 @@ export async function requestCaktoRefund(orderId: string): Promise<boolean> {
     headers: { Authorization: `Bearer ${token}` },
   });
   return response.ok || response.status === 409;
+}
+
+export async function loadCaktoOrder(orderId: string): Promise<VerifiedCaktoOrder> {
+  const config = await credentials();
+  const token = await accessToken(config.clientId, config.clientSecret);
+  const response = await fetch(`https://api.cakto.com.br/public_api/orders/${encodeURIComponent(orderId)}/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const payload = await response.json() as {
+    id?: string;
+    status?: string;
+    paymentMethod?: string;
+    baseAmount?: number | string;
+    product?: { id?: string; short_id?: string };
+  };
+  if (!response.ok || !payload.id || !payload.status || !payload.paymentMethod || payload.baseAmount === undefined) {
+    throw new Error(`Falha ao confirmar pedido Cakto (${response.status}).`);
+  }
+  return {
+    id: payload.id,
+    status: payload.status,
+    paymentMethod: payload.paymentMethod,
+    baseAmount: payload.baseAmount,
+    productId: payload.product?.id ?? payload.product?.short_id,
+  };
 }

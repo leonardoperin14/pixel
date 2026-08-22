@@ -4,6 +4,7 @@ export const SESSION_COOKIE = "mural_session";
 export const OAUTH_STATE_COOKIE = "mural_oauth_state";
 export const OAUTH_VERIFIER_COOKIE = "mural_oauth_verifier";
 export const OAUTH_RETURN_TO_COOKIE = "mural_oauth_return_to";
+export const ANONYMOUS_COOKIE = "mural_anon";
 const SESSION_DAYS = 30;
 const encoder = new TextEncoder();
 
@@ -119,4 +120,9 @@ export function sessionCookie(token: string, request: Request, maxAgeSeconds = S
 
 export function expiredSessionCookie(request: Request): string {
   return sessionCookie("", request, 0);
+}
+
+export function anonymousSessionCookie(value: string, request: Request): string {
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  return `${ANONYMOUS_COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`;
 }

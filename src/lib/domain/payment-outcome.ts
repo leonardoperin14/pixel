@@ -46,11 +46,15 @@ export function validateCaktoApproval(input: {
   receivedOfferId: string;
   expectedAmountCents: number;
   receivedAmountCents: number;
+  receivedPaymentMethod: string | undefined;
+  receivedOrderStatus: string | undefined;
 }): boolean {
   return Boolean(input.expectedProductId)
     && input.expectedProductId === input.receivedProductId
     && input.expectedOfferId === input.receivedOfferId
-    && input.expectedAmountCents === input.receivedAmountCents;
+    && input.expectedAmountCents === input.receivedAmountCents
+    && input.receivedPaymentMethod === "pix"
+    && input.receivedOrderStatus === "paid";
 }
 
 export function canApplyCaktoStatusEvent(event: string, currentStatus: string): boolean {

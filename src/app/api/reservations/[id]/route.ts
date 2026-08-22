@@ -26,9 +26,14 @@ export async function GET(request: Request, { params }: ReservationRouteProps) {
       r.expires_at AS expiresAt,
       r.created_at AS createdAt,
       a.title,
-      a.slug
+      a.slug,
+      a.status AS advertisementStatus,
+      p.status AS paymentStatus,
+      p.checkout_url AS checkoutUrl,
+      p.failure_code AS failureCode
     FROM reservations r
     JOIN advertisements a ON a.id = r.advertisement_id
+    LEFT JOIN payments p ON p.reservation_id = r.id
     WHERE r.id = ? AND r.user_id = ?
   `).bind(id, user.id).first<Record<string, unknown>>();
 

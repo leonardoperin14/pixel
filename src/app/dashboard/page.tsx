@@ -7,6 +7,7 @@ import { CELL_SIZE } from "@/lib/config/mural";
 import { formatBRL } from "@/lib/domain/money";
 import { getAuthenticatedUser } from "@/lib/server/auth";
 import { getDatabase } from "@/lib/server/database";
+import AccountActions from "@/components/auth/account-actions";
 
 type DashboardAd = {
   id: string;
@@ -23,6 +24,7 @@ type DashboardAd = {
   impressionCount: number;
   publishedAt: string | null;
   expiresAt: string | null;
+  destinationUrl: string;
 };
 
 type DashboardRow = {
@@ -40,6 +42,7 @@ type DashboardRow = {
   impression_count: number;
   published_at: string | null;
   expires_at: string | null;
+  destination_url: string;
 };
 
 function statusLabel(ad: DashboardAd): string {
@@ -75,7 +78,8 @@ export default async function DashboardPage() {
       a.click_count,
       a.impression_count,
       a.published_at,
-      r.expires_at
+      r.expires_at,
+      a.destination_url
     FROM advertisements a
     LEFT JOIN reservations r ON r.advertisement_id = a.id
     WHERE a.user_id = ?
@@ -95,6 +99,7 @@ export default async function DashboardPage() {
     impression_count: number;
     published_at: string | null;
     expires_at: string | null;
+    destination_url: string;
   }>();
   const ads: DashboardAd[] = result.results.map((ad: DashboardRow) => ({
     id: ad.id,
@@ -111,6 +116,7 @@ export default async function DashboardPage() {
     impressionCount: ad.impression_count,
     publishedAt: ad.published_at,
     expiresAt: ad.expires_at,
+    destinationUrl: ad.destination_url,
   }));
   const impressions = ads.reduce((total, ad) => total + ad.impressionCount, 0);
   const clicks = ads.reduce((total, ad) => total + ad.clickCount, 0);
@@ -119,7 +125,7 @@ export default async function DashboardPage() {
 
   return (
     <main className="dashboard-page">
-      <nav className="dashboard-nav page-width"><Link className="brand" href="/"><span>1milhaodepixels</span></Link><Link className="text-arrow" href="/"><ArrowLeft size={15} /> Voltar ao mural</Link></nav>
+      <nav className="dashboard-nav page-width"><Link className="brand" href="/"><span>1milhaodepixels</span></Link><div className="dashboard-nav-actions"><Link className="text-arrow" href="/"><ArrowLeft size={15} /> Voltar ao mural</Link><AccountActions /></div></nav>
       <section className="dashboard-shell page-width">
         <div className="dashboard-heading"><div><span className="eyebrow"><BarChart3 size={13} /> Área do anunciante</span><h1>Seus anúncios.</h1><p>Acompanhe pagamentos, publicação e os sinais de interesse do seu espaço.</p></div><span className="dashboard-email">{user.email}</span></div>
         <div className="dashboard-metrics">
@@ -133,7 +139,7 @@ export default async function DashboardPage() {
             <article className="dashboard-ad" key={ad.id}>
               <div className="dashboard-ad-art"><span>{ad.title.slice(0, 2).toUpperCase()}</span></div>
               <div className="dashboard-ad-main"><div className="dashboard-ad-top"><div><h2>{ad.title}</h2><span className={`status-pill status-${ad.status.toLowerCase()}`}>{statusLabel(ad)}</span></div><Link href={`/a/${ad.slug}`} aria-label={`Abrir página de ${ad.title}`}><ArrowUpRight size={17} /></Link></div><p>{ad.width * CELL_SIZE} × {ad.height * CELL_SIZE} px · posição {ad.x * CELL_SIZE}, {ad.y * CELL_SIZE}</p><div className="dashboard-ad-meta"><span>{ad.quotedPriceCents === null ? "Preço não definido" : formatBRL(ad.quotedPriceCents)}</span>{ad.expiresAt && ad.status === "RESERVED" && <span><Clock3 size={13} /> expira {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(ad.expiresAt))}</span>}{ad.publishedAt && <span>publicado {new Intl.DateTimeFormat("pt-BR").format(new Date(ad.publishedAt))}</span>}</div></div>
-              <div className="dashboard-ad-stats"><span><Eye size={14} /> {ad.impressionCount}</span><span><MousePointerClick size={14} /> {ad.clickCount}</span></div>
+              <div className="dashboard-ad-stats"><a href={ad.destinationUrl} target="_blank" rel="noreferrer" title={ad.destinationUrl}>{new URL(ad.destinationUrl).hostname}</a><span><Eye size={14} /> {ad.impressionCount} visualizações</span><span><MousePointerClick size={14} /> {ad.clickCount} cliques</span></div>
             </article>
           ))}
         </div>

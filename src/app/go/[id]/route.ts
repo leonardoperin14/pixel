@@ -1,14 +1,9 @@
-import { getCookie } from "@/lib/server/auth";
+import { ANONYMOUS_COOKIE, anonymousSessionCookie, getCookie } from "@/lib/server/auth";
 import { CLICK_DEDUP_SECONDS } from "@/lib/config/mural";
 import { isSafeRedirectTarget } from "@/lib/domain/url";
 import { getDatabase } from "@/lib/server/database";
 
 type RedirectRouteProps = { params: Promise<{ id: string }> };
-
-function anonymousSessionCookie(value: string, request: Request): string {
-  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `mural_anon=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`;
-}
 
 export async function GET(request: Request, { params }: RedirectRouteProps) {
   const db = await getDatabase();
@@ -25,7 +20,7 @@ export async function GET(request: Request, { params }: RedirectRouteProps) {
     return Response.json({ error: "Anúncio indisponível." }, { status: 404 });
   }
 
-  const existingSession = getCookie(request, "mural_anon");
+  const existingSession = getCookie(request, ANONYMOUS_COOKIE);
   const sessionId = existingSession || crypto.randomUUID();
   const recent = await db.prepare(`
     SELECT id FROM click_events
@@ -56,4 +51,3 @@ export async function GET(request: Request, { params }: RedirectRouteProps) {
   if (!existingSession) headers.set("Set-Cookie", anonymousSessionCookie(sessionId, request));
   return new Response(null, { status: 302, headers });
 }
-

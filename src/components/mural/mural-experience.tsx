@@ -4,9 +4,12 @@ import {
   ArrowUpRight,
   Check,
   ChevronDown,
+  Eye,
+  Link2,
   Minus,
   Move,
   MousePointer2,
+  MousePointerClick,
   Plus,
   RotateCcw,
   Sparkles,
@@ -40,6 +43,8 @@ import {
 } from "@/lib/domain/mural-demo";
 import { hasOverlap } from "@/lib/domain/overlap";
 import AdvertisementEditor, { type AdvertisementDraft, type AdvertisementPreview } from "@/components/advertisement/advertisement-editor";
+import AccountActions from "@/components/auth/account-actions";
+import PurchaseProgress from "@/components/payment/purchase-progress";
 
 type ViewState = { x: number; y: number; zoom: number };
 type ActiveReservation = {
@@ -59,6 +64,20 @@ type PersistentPublicAdvertisement = {
   title: string;
   description: string;
   destinationUrl: string;
+  clickCount: number;
+  impressionCount: number;
+};
+
+type DisplayAdvertisement = DemoAdvertisement & {
+  externalDestinationUrl: string;
+  clickCount: number;
+  impressionCount: number;
+};
+
+type AdvertisementTooltip = {
+  advertisement: DisplayAdvertisement;
+  left: number;
+  top: number;
 };
 
 type PricingCheckpoint = {
@@ -70,6 +89,7 @@ type MuralStats = {
   occupancy: number;
   remainingPixels: number;
   amountRaisedCents: number;
+  visitorCount: number;
   pricingCheckpoints: PricingCheckpoint[];
 };
 
@@ -120,7 +140,7 @@ function getSelectionLabel(rect: CellRect): string {
   return `${rect.width * CELL_SIZE} × ${rect.height * CELL_SIZE}`;
 }
 
-function persistentAdToDisplay(ad: PersistentPublicAdvertisement): DemoAdvertisement {
+function persistentAdToDisplay(ad: PersistentPublicAdvertisement): DisplayAdvertisement {
   const initials = ad.title.trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "AD";
   return {
     id: ad.id,
@@ -128,6 +148,9 @@ function persistentAdToDisplay(ad: PersistentPublicAdvertisement): DemoAdvertise
     name: ad.title,
     category: "Anúncio",
     description: ad.description,
+    externalDestinationUrl: ad.destinationUrl,
+    clickCount: ad.clickCount,
+    impressionCount: ad.impressionCount,
     initials,
     fill: "#e9e6ff",
     accent: "#6158c4",
@@ -142,6 +165,7 @@ function persistentAdToDisplay(ad: PersistentPublicAdvertisement): DemoAdvertise
 export default function MuralExperience() {
   const router = useRouter();
   const svgRef = useRef<SVGSVGElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const interactionRef = useRef<{
     kind: "pan" | "select";
     clientX: number;
@@ -160,9 +184,10 @@ export default function MuralExperience() {
   const [selectionMessage, setSelectionMessage] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [activeReservation, setActiveReservation] = useState<ActiveReservation | null>(null);
-  const [publishedAdvertisements, setPublishedAdvertisements] = useState<DemoAdvertisement[]>([]);
+  const [publishedAdvertisements, setPublishedAdvertisements] = useState<DisplayAdvertisement[]>([]);
   const [muralStats, setMuralStats] = useState<MuralStats | null>(null);
   const [editorPreview, setEditorPreview] = useState<AdvertisementPreview | null>(null);
+  const [advertisementTooltip, setAdvertisementTooltip] = useState<AdvertisementTooltip | null>(null);
 
   const occupiedAdvertisements: CellRect[] = publishedAdvertisements;
   const occupiedCells = publishedAdvertisements.reduce((total, ad) => total + ad.width * ad.height, 0);
@@ -209,7 +234,24 @@ export default function MuralExperience() {
       .then((data) => {
         if (!active) return;
         if (data.stats) setMuralStats(data.stats);
-        setPublishedAdvertisements(data.advertisements.map(persistentAdToDisplay));
+        const advertisements = data.advertisements.map(persistentAdToDisplay);
+        setPublishedAdvertisements(advertisements);
+        void fetch("/api/analytics/visit", { method: "POST" })
+          .then(async (response) => response.ok ? response.json() as Promise<{ visitorCount: number }> : null)
+          .then((audience) => {
+            if (!active || !audience) return;
+            setMuralStats((current) => current ? { ...current, visitorCount: audience.visitorCount } : current);
+          })
+          .then(async () => {
+            for (let index = 0; index < advertisements.length; index += 25) {
+              await fetch("/api/analytics/impressions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ advertisementIds: advertisements.slice(index, index + 25).map((ad) => ad.id) }),
+              });
+            }
+          })
+          .catch(() => undefined);
       })
       .catch(() => {
         setSelectionMessage("Não foi possível atualizar o mural agora.");
@@ -253,6 +295,27 @@ export default function MuralExperience() {
       left: bounds.left + (bounds.width - width) / 2,
       top: bounds.top + (bounds.height - height) / 2,
     };
+  }
+
+  function tooltipPosition(clientX: number, clientY: number) {
+    const viewport = viewportRef.current;
+    if (!viewport) return null;
+    const bounds = viewport.getBoundingClientRect();
+    const horizontalPadding = Math.min(132, bounds.width / 2);
+    return {
+      left: Math.max(horizontalPadding, Math.min(bounds.width - horizontalPadding, clientX - bounds.left)),
+      top: Math.max(104, Math.min(bounds.height - 18, clientY - bounds.top - 12)),
+    };
+  }
+
+  function showAdvertisementTooltip(advertisement: DisplayAdvertisement, clientX: number, clientY: number) {
+    const position = tooltipPosition(clientX, clientY);
+    if (position) setAdvertisementTooltip({ advertisement, ...position });
+  }
+
+  function showFocusedAdvertisementTooltip(advertisement: DisplayAdvertisement, element: Element) {
+    const bounds = element.getBoundingClientRect();
+    showAdvertisementTooltip(advertisement, bounds.left + bounds.width / 2, bounds.top);
   }
 
   function pointToCell(clientX: number, clientY: number): { x: number; y: number } | null {
@@ -467,7 +530,7 @@ export default function MuralExperience() {
     if (!checkoutResponse.ok || !checkout.checkoutUrl) {
       throw new Error(checkout.error ?? "A compra foi preparada, mas não foi possível abrir o pagamento.");
     }
-    window.location.assign(checkout.checkoutUrl);
+    router.push(`/pagamento/${reservation.id}`);
   }
 
   async function cancelActiveReservation() {
@@ -496,7 +559,7 @@ export default function MuralExperience() {
       setSelectionMessage(data.error ?? "Não foi possível abrir o pagamento.");
       return;
     }
-    window.location.assign(data.checkoutUrl);
+    router.push(`/pagamento/${activeReservation.id}`);
   }
 
   function changeMode(nextMode: "browse" | "select") {
@@ -570,8 +633,16 @@ export default function MuralExperience() {
               <span><strong>{formatPercent(progressOccupancy)}%</strong> preenchido</span>
               <span><strong>{formatInteger(remainingPixels)}</strong> pixels livres</span>
               <span><strong>{formatBRL(amountRaisedCents)}</strong> arrecadados</span>
+              <span><strong>{formatInteger(muralStats?.visitorCount ?? 0)}</strong> visitantes</span>
             </div>
-            <div className="canvas-progress-track" aria-label="Barra de ocupação e checkpoints de preço">
+            <div
+              className="canvas-progress-track"
+              role="progressbar"
+              aria-label="Ocupação do mural"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Number((progressOccupancy * 100).toFixed(2))}
+            >
               <span
                 className="canvas-progress-fill"
                 style={{ width: `${Math.min(100, Math.max(0, progressOccupancy * 100))}%` }}
@@ -598,10 +669,11 @@ export default function MuralExperience() {
               <button className="icon-button" onClick={() => zoomTo(view.zoom * 1.5)} aria-label="Aumentar zoom" title="Aumentar zoom"><Plus size={16} /></button>
               <button className="icon-button" onClick={() => zoomTo(view.zoom / 1.5)} aria-label="Diminuir zoom" title="Diminuir zoom"><Minus size={16} /></button>
               <button className="icon-button" onClick={resetView} aria-label="Resetar visualização"><RotateCcw size={15} /></button>
+              <AccountActions />
             </div>
           </div>
 
-          <div className="mural-viewport">
+          <div className="mural-viewport" ref={viewportRef}>
             <svg
               ref={svgRef}
               className={`mural-svg ${mode === "select" ? "is-selecting" : ""}`}
@@ -637,7 +709,22 @@ export default function MuralExperience() {
               {view.zoom >= 2 && <rect width="1000" height="1000" fill="url(#mural-pixel-grid)" opacity="0.8" />}
               <rect width="1000" height="1000" fill="none" stroke="#7d849f" strokeWidth="3" />
                {publishedAdvertisements.map((ad) => (
-                  <a key={ad.id} href={ad.destinationUrl} target="_blank" rel="noreferrer" aria-label={`Abrir site de ${ad.name} em nova aba`}>
+                  <a
+                    key={ad.id}
+                    href={ad.destinationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${ad.name}, ${new URL(ad.externalDestinationUrl).hostname}, ${formatInteger(ad.clickCount)} cliques e ${formatInteger(ad.impressionCount)} visualizações. Abrir detalhes em nova aba.`}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType !== "touch") showAdvertisementTooltip(ad, event.clientX, event.clientY);
+                    }}
+                    onPointerMove={(event) => {
+                      if (event.pointerType !== "touch") showAdvertisementTooltip(ad, event.clientX, event.clientY);
+                    }}
+                    onPointerLeave={() => setAdvertisementTooltip((current) => current?.advertisement.id === ad.id ? null : current)}
+                    onFocus={(event) => showFocusedAdvertisementTooltip(ad, event.currentTarget)}
+                    onBlur={() => setAdvertisementTooltip((current) => current?.advertisement.id === ad.id ? null : current)}
+                  >
                   <g>
                     <rect x={ad.x * CELL_SIZE} y={ad.y * CELL_SIZE} width={ad.width * CELL_SIZE} height={ad.height * CELL_SIZE} fill={ad.fill} />
                     <image
@@ -682,6 +769,27 @@ export default function MuralExperience() {
                 </g>
               )}
             </svg>
+            {advertisementTooltip && (
+              <div
+                className="advertisement-tooltip"
+                style={{ left: advertisementTooltip.left, top: advertisementTooltip.top }}
+                role="status"
+              >
+                <div className="advertisement-tooltip-heading">
+                  <strong>{advertisementTooltip.advertisement.name}</strong>
+                  <ArrowUpRight size={14} />
+                </div>
+                <span className="advertisement-tooltip-link">
+                  <Link2 size={12} />
+                  {new URL(advertisementTooltip.advertisement.externalDestinationUrl).hostname.replace(/^www\./, "")}
+                </span>
+                <div className="advertisement-tooltip-stats">
+                  <span><MousePointerClick size={12} /> {formatInteger(advertisementTooltip.advertisement.clickCount)} cliques</span>
+                  <span><Eye size={12} /> {formatInteger(advertisementTooltip.advertisement.impressionCount)} visualizações</span>
+                </div>
+                <small>Clique para ver o anúncio</small>
+              </div>
+            )}
             <div className="mural-scale"><ZoomIn size={13} /> {Math.round(view.zoom * 100)}%</div>
           </div>
           <Link className="mural-about-button" href="/sobre">
@@ -690,6 +798,7 @@ export default function MuralExperience() {
         </div>
 
         <aside className="selection-panel">
+          <PurchaseProgress stage={activeReservation ? "payment" : editorOpen ? "advertisement" : "area"} />
           <div className="selection-panel-top">
             <span className="eyebrow">{mode === "select" ? "Modo compra" : "Comece por aqui"}</span>
             <h3>{selection ? "Seu espaço" : "Compre um pedaço da internet."}</h3>

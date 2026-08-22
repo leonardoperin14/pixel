@@ -24,11 +24,15 @@ describe("Cakto payment guards", () => {
       receivedOfferId: "offer-1",
       expectedAmountCents: 12_345,
       receivedAmountCents: 12_345,
+      receivedPaymentMethod: "pix",
+      receivedOrderStatus: "paid",
     };
     expect(validateCaktoApproval(valid)).toBe(true);
     expect(validateCaktoApproval({ ...valid, receivedAmountCents: 12_344 })).toBe(false);
     expect(validateCaktoApproval({ ...valid, receivedOfferId: "offer-2" })).toBe(false);
     expect(validateCaktoApproval({ ...valid, receivedProductId: "product-2" })).toBe(false);
+    expect(validateCaktoApproval({ ...valid, receivedPaymentMethod: "credit_card" })).toBe(false);
+    expect(validateCaktoApproval({ ...valid, receivedOrderStatus: "waiting_payment" })).toBe(false);
   });
 
   it("distinguishes a sold mural cell from unrelated database conflicts", () => {

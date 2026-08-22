@@ -10,6 +10,7 @@
     "lint": "eslint",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "backup:production": "powershell -ExecutionPolicy Bypass -File scripts/backup-production.ps1",
     "cf-typegen": "wrangler types --env-file .dev.vars.example --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {

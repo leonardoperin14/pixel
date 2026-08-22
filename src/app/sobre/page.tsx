@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  HeartHandshake,
   Image as ImageIcon,
   Link2,
   MousePointer2,
@@ -34,6 +35,19 @@ export default function AboutPage() {
             <span className="about-label">o reboot de 2026</span>
             <p>Agora a tela está de volta: um espaço digital coletivo para ideias, pessoas, marcas e um pouco de caos.</p>
           </div>
+        </section>
+
+        <section className="about-impact" aria-label="Compromisso com a proteção animal">
+          <div className="about-impact-icon"><HeartHandshake size={24} /></div>
+          <div>
+            <span className="about-label">impacto que sai da tela</span>
+            <h2>50% do valor arrecadado vai ajudar animais.</h2>
+            <p>
+              Metade do valor arrecadado com a venda dos pixels será destinada a uma ONG de proteção animal.
+              A organização apoiada e os repasses serão divulgados por aqui com transparência.
+            </p>
+          </div>
+          <strong>50%</strong>
         </section>
 
         <section className="about-how">

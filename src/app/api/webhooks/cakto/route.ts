@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { z } from "zod";
 
 import { constantTimeStringEqual } from "@/lib/server/auth";
+import { loadCaktoOrder } from "@/lib/server/cakto";
 import {
   canApplyCaktoStatusEvent,
   caktoWebhookEventId,
@@ -54,7 +55,7 @@ async function queueUnfulfilledRefund(input: {
   eventId: string;
   payment: PaymentRow;
   orderId: string;
-  failureCode: "AREA_ALREADY_SOLD" | "LATE_PAYMENT_REFUND";
+  failureCode: "AREA_ALREADY_SOLD" | "LATE_PAYMENT_REFUND" | "UNSUPPORTED_PAYMENT_METHOD";
 }): Promise<Response> {
   const { db, eventId, payment, orderId, failureCode } = input;
   await db.batch([
@@ -131,10 +132,31 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, duplicate: true });
     }
 
-    const amountCents = moneyValueToCents(data.baseAmount)
-      ?? moneyValueToCents(data.offer.price)
-      ?? -1;
-    const receivedProduct = data.product?.id ?? data.product?.short_id;
+    let confirmedOrder: Awaited<ReturnType<typeof loadCaktoOrder>>;
+    try {
+      confirmedOrder = await loadCaktoOrder(data.id);
+    } catch (error: unknown) {
+      console.error(JSON.stringify({ event: "cakto_order_confirmation_failed", orderId: data.id, error: error instanceof Error ? error.message : "unknown" }));
+      return Response.json({ error: "Confirmação do pedido indisponível." }, { status: 503 });
+    }
+    const amountCents = moneyValueToCents(confirmedOrder.baseAmount) ?? -1;
+    const receivedProduct = confirmedOrder.productId;
+    const orderBelongsToPayment = Boolean(
+      productId
+      && receivedProduct === productId
+      && data.offer.id === payment.offerId
+      && amountCents === payment.amountCents
+      && confirmedOrder.status === "paid",
+    );
+    if (orderBelongsToPayment && confirmedOrder.paymentMethod !== "pix") {
+      return queueUnfulfilledRefund({
+        db,
+        eventId,
+        payment,
+        orderId: data.id,
+        failureCode: "UNSUPPORTED_PAYMENT_METHOD",
+      });
+    }
     const valid = validateCaktoApproval({
       expectedProductId: productId,
       receivedProductId: receivedProduct,
@@ -142,6 +164,8 @@ export async function POST(request: Request) {
       receivedOfferId: data.offer.id,
       expectedAmountCents: payment.amountCents,
       receivedAmountCents: amountCents,
+      receivedPaymentMethod: confirmedOrder.paymentMethod,
+      receivedOrderStatus: confirmedOrder.status,
     });
     if (!valid) {
       await db.batch([
@@ -149,7 +173,7 @@ export async function POST(request: Request) {
         db.prepare(`
           UPDATE payments SET status = 'REVIEW_REQUIRED', provider_order_id = ?,
             failure_code = 'PAYMENT_MISMATCH', failure_message = ?, updated_at = datetime('now') WHERE id = ?
-        `).bind(data.id, `product=${receivedProduct ?? "missing"};offer=${data.offer.id};amount=${amountCents}`, payment.id),
+        `).bind(data.id, `product=${receivedProduct ?? "missing"};offer=${data.offer.id};amount=${amountCents};method=${confirmedOrder.paymentMethod};status=${confirmedOrder.status}`, payment.id),
         db.prepare("INSERT INTO operational_alerts (id, payment_id, kind, message) VALUES (?, ?, 'PAYMENT_MISMATCH', ?)")
           .bind(crypto.randomUUID(), payment.id, `Webhook aprovado divergente: ${eventId}`),
       ]);
@@ -235,6 +259,8 @@ export async function POST(request: Request) {
         raw_reference = ?, updated_at = datetime('now') WHERE id = ?
     `).bind(nextStatus, data.id, JSON.stringify({ event, orderId: data.id }), payment.id));
     if (event === "refund" || event === "chargeback") {
+      statements.push(db.prepare("DELETE FROM mural_cells WHERE advertisement_id = ?")
+        .bind(payment.advertisementId));
       statements.push(db.prepare("UPDATE advertisements SET status = 'BLOCKED', updated_at = datetime('now') WHERE id = ?")
         .bind(payment.advertisementId));
     }

@@ -42,10 +42,10 @@ export async function POST(request: Request) {
     WHERE p.provider_order_id IS NOT NULL
       AND (
         (p.status = 'REFUND_PENDING' AND p.refund_requested_at IS NULL
-          AND p.failure_code IN ('AREA_ALREADY_SOLD', 'LATE_PAYMENT_REFUND'))
+          AND p.failure_code IN ('AREA_ALREADY_SOLD', 'LATE_PAYMENT_REFUND', 'UNSUPPORTED_PAYMENT_METHOD'))
         OR
         (p.status = 'REVIEW_REQUIRED'
-          AND p.failure_code IN ('AREA_ALREADY_SOLD_FAILED', 'LATE_PAYMENT_REFUND_FAILED'))
+          AND p.failure_code IN ('AREA_ALREADY_SOLD_FAILED', 'LATE_PAYMENT_REFUND_FAILED', 'UNSUPPORTED_PAYMENT_METHOD_FAILED'))
       )
     ORDER BY p.updated_at ASC
     LIMIT 3

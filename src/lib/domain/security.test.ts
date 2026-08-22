@@ -4,6 +4,7 @@ import { inspectImage } from "@/lib/domain/image";
 import { sanitizeSvg } from "@/lib/domain/svg";
 import { validateDestinationUrl } from "@/lib/domain/url";
 import { constantTimeStringEqual, sanitizeReturnTo } from "@/lib/server/auth";
+import { resolveGoogleOAuthUrls } from "@/lib/server/oauth";
 
 describe("input security rules", () => {
   it("accepts HTTPS and rejects active or insecure redirect targets", () => {
@@ -42,5 +43,22 @@ describe("input security rules", () => {
     expect(constantTimeStringEqual("same-value", "same-value")).toBe(true);
     expect(constantTimeStringEqual("same-value", "other-value")).toBe(false);
     expect(constantTimeStringEqual("short", "much-longer")).toBe(false);
+  });
+
+  it("keeps Google OAuth callbacks on localhost during development", () => {
+    expect(resolveGoogleOAuthUrls({
+      requestUrl: "http://localhost:3000/api/auth/google",
+      configuredAppUrl: "https://1milhaodepixels.dev",
+      configuredCallbackUrl: "https://1milhaodepixels.dev/api/auth/google/callback",
+    })).toEqual({
+      appUrl: "http://localhost:3000",
+      callbackUrl: "http://localhost:3000/api/auth/google/callback",
+    });
+
+    expect(resolveGoogleOAuthUrls({
+      requestUrl: "https://1milhaodepixels.dev/api/auth/google",
+      configuredAppUrl: "https://1milhaodepixels.dev",
+      configuredCallbackUrl: "https://1milhaodepixels.dev/api/auth/google/callback",
+    }).callbackUrl).toBe("https://1milhaodepixels.dev/api/auth/google/callback");
   });
 });

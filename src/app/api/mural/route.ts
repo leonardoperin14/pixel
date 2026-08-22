@@ -44,6 +44,7 @@ export async function GET() {
         currentPricePerPixel: formatBRL(quote.currentPricePerPixelCents),
         nextTier: quote.nextTier,
         amountRaisedCents: 0,
+        visitorCount: 0,
         pricingCheckpoints: pricingCheckpoints(DEFAULT_PRICING_TIERS),
       },
       advertisements: [],
@@ -52,9 +53,10 @@ export async function GET() {
 
   try {
     await expireReservations(db);
-    const [advertisements, rules] = await Promise.all([
+    const [advertisements, rules, audience] = await Promise.all([
       loadPersistentAdvertisements(db),
       loadPricingRules(db),
+      db.prepare("SELECT COUNT(*) AS visitorCount FROM site_visitors").first<{ visitorCount: number }>(),
     ]);
     const occupiedCells = advertisements.reduce((total, ad) => total + ad.width * ad.height, 0);
     const revenue = await db.prepare(`
@@ -80,6 +82,7 @@ export async function GET() {
         currentPricePerPixel: formatBRL(quote.currentPricePerPixelCents),
         nextTier: quote.nextTier,
         amountRaisedCents: revenue?.amountRaisedCents ?? 0,
+        visitorCount: Number(audience?.visitorCount ?? 0),
         pricingCheckpoints: pricingCheckpoints(rules.pricingTiers),
       },
       advertisements,
