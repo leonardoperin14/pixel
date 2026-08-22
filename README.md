@@ -24,7 +24,7 @@ Verificações: npm run lint, npm test, npx tsc --noEmit, npm run build e npx op
 
 ## Google OpenID Connect
 
-Crie um cliente Web no Google Cloud e cadastre exatamente a callback de produção https://SEU-DOMINIO/api/auth/google/callback e, para desenvolvimento, http://localhost:3000/api/auth/google/callback.
+Crie um cliente Web no Google Cloud e cadastre exatamente a callback de produção https://1milhaodepixels.dev/api/auth/google/callback e, para desenvolvimento, http://localhost:3000/api/auth/google/callback.
 
 Para desenvolvimento, copie `.env.example` para `.dev.vars` (ou `.env.local`) e preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL=http://localhost:3000` e `GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback`. O `next dev` inicializa o contexto local do OpenNext e lê as variáveis do Wrangler; `.env.local` também funciona como fallback para o OAuth.
 

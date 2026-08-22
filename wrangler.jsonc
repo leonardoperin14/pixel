@@ -8,6 +8,12 @@
     "binding": "ASSETS",
     "directory": ".open-next/assets"
   },
+  "routes": [
+    {
+      "pattern": "1milhaodepixels.dev",
+      "custom_domain": true
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -25,8 +31,8 @@
   "vars": {
     "APP_ENV": "production",
     "RESERVATION_MINUTES": "30",
-    "APP_URL": "https://pixel.leonardomperin14.workers.dev",
-    "GOOGLE_CALLBACK_URL": "https://pixel.leonardomperin14.workers.dev/api/auth/google/callback"
+    "APP_URL": "https://1milhaodepixels.dev",
+    "GOOGLE_CALLBACK_URL": "https://1milhaodepixels.dev/api/auth/google/callback"
   },
   "observability": {
     "enabled": true,
