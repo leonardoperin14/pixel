@@ -1,0 +1,10 @@
+NEXTJS_ENV=development
+APP_URL=http://localhost:3000
+GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
+GOOGLE_CLIENT_ID=replace-me
+GOOGLE_CLIENT_SECRET=replace-me
+CAKTO_CLIENT_ID=replace-me
+CAKTO_CLIENT_SECRET=replace-me
+CAKTO_PRODUCT_ID=replace-me
+CAKTO_WEBHOOK_SECRET=replace-me
+CRON_SECRET=replace-me

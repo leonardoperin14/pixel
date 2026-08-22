@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pixel",
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-08-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mural-production",
+      "database_id": "43c2d078-e2d9-4f62-be7b-960eccaf0a62",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "UPLOADS",
+      "bucket_name": "mural-uploads"
+    }
+  ],
+  "vars": {
+    "APP_ENV": "production",
+    "RESERVATION_MINUTES": "30",
+    "APP_URL": "https://pixel.leonardomperin14.workers.dev",
+    "GOOGLE_CALLBACK_URL": "https://pixel.leonardomperin14.workers.dev/api/auth/google/callback"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  }
+}
