@@ -20,18 +20,11 @@ export const metadata: Metadata = {
     siteName: "1milhaodepixels",
     title: siteTitle,
     description: siteDescription,
-    images: [{
-      url: "/og-graph.png",
-      width: 1536,
-      height: 1024,
-      alt: "1milhaodepixels — um milhão de pixels e mil possibilidades",
-    }],
   },
   twitter: {
     card: "summary_large_image",
     title: siteTitle,
     description: siteDescription,
-    images: ["/og-graph.png"],
   },
 };
 

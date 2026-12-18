@@ -27,6 +27,11 @@ export type VerifiedCaktoOrder = {
   productId: string | undefined;
 };
 
+export type CaktoPaidOrderLookup = {
+  order: VerifiedCaktoOrder;
+  expectedProductId: string;
+};
+
 function offerName(reservationId: string): string {
   return `Mural · compra ${reservationId}`;
 }
@@ -175,5 +180,36 @@ export async function loadCaktoOrder(orderId: string): Promise<VerifiedCaktoOrde
     paymentMethod: payload.paymentMethod,
     baseAmount: payload.baseAmount,
     productId: payload.product?.id ?? payload.product?.short_id,
+  };
+}
+
+export async function findPaidCaktoOrderByOffer(offerId: string): Promise<CaktoPaidOrderLookup | null> {
+  const config = await credentials();
+  const token = await accessToken(config.clientId, config.clientSecret);
+  const query = new URLSearchParams({ offer: offerId, status: "paid", limit: "10" });
+  const response = await fetch(`https://api.cakto.com.br/public_api/orders/?${query}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const payload = await response.json() as { results?: Array<{
+    id?: string;
+    status?: string;
+    paymentMethod?: string;
+    baseAmount?: number | string;
+    product?: { id?: string; short_id?: string };
+  }> };
+  if (!response.ok) throw new Error(`Falha ao reconciliar pedidos Cakto (${response.status}).`);
+  const paid = (payload.results ?? []).find((order) => (
+    order.id && order.status === "paid" && order.paymentMethod && order.baseAmount !== undefined
+  ));
+  if (!paid?.id || !paid.status || !paid.paymentMethod || paid.baseAmount === undefined) return null;
+  return {
+    expectedProductId: config.productId,
+    order: {
+      id: paid.id,
+      status: paid.status,
+      paymentMethod: paid.paymentMethod,
+      baseAmount: paid.baseAmount,
+      productId: paid.product?.id ?? paid.product?.short_id,
+    },
   };
 }

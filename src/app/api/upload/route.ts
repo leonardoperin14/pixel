@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-import { getAuthenticatedUser } from "@/lib/server/auth";
-import { ALLOWED_IMAGE_TYPES } from "@/lib/config/mural";
+import { getAuthenticatedUser, isSameOriginMutation } from "@/lib/server/auth";
+import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/config/mural";
 import { inspectImage } from "@/lib/domain/image";
 import { getDatabase } from "@/lib/server/database";
 
@@ -17,11 +17,19 @@ function toHex(bytes: Uint8Array): string {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return Response.json({ error: "Origem da requisição não permitida." }, { status: 403 });
+  }
   const db = await getDatabase();
   if (!db) return Response.json({ error: "Upload indisponível neste ambiente." }, { status: 503 });
 
   const user = await getAuthenticatedUser(request, db);
   if (!user) return Response.json({ error: "Entre na sua conta antes de enviar uma imagem.", code: "unauthorized" }, { status: 401 });
+
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
+    return Response.json({ error: "O upload excede o limite permitido." }, { status: 413 });
+  }
 
   let form: FormData;
   try {

@@ -33,6 +33,8 @@ export async function GET(_request: Request, { params }: ImageRouteProps) {
       headers: {
         "Content-Type": "image/svg+xml; charset=utf-8",
         "Cache-Control": "public, max-age=3600",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cross-Origin-Resource-Policy": "same-origin",
       },
     });
   }
@@ -43,6 +45,8 @@ export async function GET(_request: Request, { params }: ImageRouteProps) {
     headers: {
       "Content-Type": advertisement.imageType ?? object.httpMetadata?.contentType ?? "application/octet-stream",
       "Cache-Control": "public, max-age=31536000, immutable",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin",
       ETag: object.httpEtag,
     },
   });

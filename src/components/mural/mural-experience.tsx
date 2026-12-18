@@ -154,7 +154,7 @@ function persistentAdToDisplay(ad: PersistentPublicAdvertisement): DisplayAdvert
     initials,
     fill: "#e9e6ff",
     accent: "#6158c4",
-    destinationUrl: `/a/${ad.slug}`,
+    destinationUrl: `/go/${ad.id}`,
     x: ad.x,
     y: ad.y,
     width: ad.width,
@@ -714,7 +714,7 @@ export default function MuralExperience() {
                     href={ad.destinationUrl}
                     target="_blank"
                     rel="noreferrer"
-                    aria-label={`${ad.name}, ${new URL(ad.externalDestinationUrl).hostname}, ${formatInteger(ad.clickCount)} cliques e ${formatInteger(ad.impressionCount)} visualizações. Abrir detalhes em nova aba.`}
+                    aria-label={`${ad.name}, ${new URL(ad.externalDestinationUrl).hostname}, ${formatInteger(ad.clickCount)} cliques e ${formatInteger(ad.impressionCount)} visualizações. Abrir site do anunciante em nova aba.`}
                     onPointerEnter={(event) => {
                       if (event.pointerType !== "touch") showAdvertisementTooltip(ad, event.clientX, event.clientY);
                     }}
@@ -787,7 +787,7 @@ export default function MuralExperience() {
                   <span><MousePointerClick size={12} /> {formatInteger(advertisementTooltip.advertisement.clickCount)} cliques</span>
                   <span><Eye size={12} /> {formatInteger(advertisementTooltip.advertisement.impressionCount)} visualizações</span>
                 </div>
-                <small>Clique para ver o anúncio</small>
+                <small>Clique para visitar o site</small>
               </div>
             )}
             <div className="mural-scale"><ZoomIn size={13} /> {Math.round(view.zoom * 100)}%</div>

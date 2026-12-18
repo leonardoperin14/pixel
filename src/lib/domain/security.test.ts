@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { inspectImage } from "@/lib/domain/image";
 import { sanitizeSvg } from "@/lib/domain/svg";
 import { validateDestinationUrl } from "@/lib/domain/url";
-import { constantTimeStringEqual, sanitizeReturnTo } from "@/lib/server/auth";
+import { constantTimeStringEqual, isSameOriginMutation, sanitizeReturnTo } from "@/lib/server/auth";
 import { resolveGoogleOAuthUrls } from "@/lib/server/oauth";
 
 describe("input security rules", () => {
@@ -17,6 +17,9 @@ describe("input security rules", () => {
     expect(sanitizeSvg('<svg onload="alert(1)"></svg>').ok).toBe(false);
     expect(sanitizeSvg('<svg><script>alert(1)</script></svg>').ok).toBe(false);
     expect(sanitizeSvg('<svg viewBox="0 0 10 20"><rect width="10" height="20" /></svg>').ok).toBe(true);
+    expect(sanitizeSvg('<svg><a href="jav&#x61;script:alert(1)"><rect /></a></svg>').ok).toBe(false);
+    expect(sanitizeSvg('<svg><image href="/api/private" /></svg>').ok).toBe(false);
+    expect(sanitizeSvg('<svg><rect fill="url(#gradient)" /></svg>').ok).toBe(true);
   });
 
   it("checks image bytes and dimensions rather than trusting a file extension", () => {
@@ -43,6 +46,17 @@ describe("input security rules", () => {
     expect(constantTimeStringEqual("same-value", "same-value")).toBe(true);
     expect(constantTimeStringEqual("same-value", "other-value")).toBe(false);
     expect(constantTimeStringEqual("short", "much-longer")).toBe(false);
+  });
+
+  it("rejects authenticated mutations coming from another site", () => {
+    expect(isSameOriginMutation(new Request("https://example.com/api/upload", {
+      method: "POST",
+      headers: { Origin: "https://example.com", "Sec-Fetch-Site": "same-origin" },
+    }))).toBe(true);
+    expect(isSameOriginMutation(new Request("https://example.com/api/upload", {
+      method: "POST",
+      headers: { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" },
+    }))).toBe(false);
   });
 
   it("keeps Google OAuth callbacks on localhost during development", () => {

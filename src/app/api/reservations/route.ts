@@ -12,7 +12,7 @@ import {
   TOTAL_CELLS,
 } from "@/lib/config/mural";
 import { isNewAccount } from "@/lib/domain/anti-abuse";
-import { getAuthenticatedUser } from "@/lib/server/auth";
+import { getAuthenticatedUser, isSameOriginMutation } from "@/lib/server/auth";
 import {
   expireReservations,
   getDatabase,
@@ -31,7 +31,7 @@ const reservationSchema = z.object({
   y: z.number().int().min(0).max(GRID_HEIGHT - 1),
   width: z.number().int().min(MIN_WIDTH_CELLS).max(MAX_RESERVATION_SIDE_CELLS),
   height: z.number().int().min(MIN_HEIGHT_CELLS).max(MAX_RESERVATION_SIDE_CELLS),
-  title: z.string().trim().max(80).default("Anúncio"),
+  title: z.string().trim().min(1).max(80),
   description: z.string().trim().max(180).default(""),
   destinationUrl: z.string().trim().min(1).max(2048),
   assetId: z.string().uuid(),
@@ -87,9 +87,10 @@ async function checkNewAccountReservationCap(
 
 export async function GET(request: Request) {
   const db = await getDatabase();
-  if (!db) return Response.json({ reservation: null });
+  const headers = { "Cache-Control": "no-store" };
+  if (!db) return Response.json({ reservation: null }, { headers });
   const user = await getAuthenticatedUser(request, db);
-  if (!user) return Response.json({ reservation: null }, { status: 401 });
+  if (!user) return Response.json({ reservation: null }, { status: 401, headers });
   await expireReservations(db);
   const reservation = await db.prepare(`
     SELECT id, advertisement_id AS advertisementId, x, y, width_cells AS width,
@@ -98,10 +99,13 @@ export async function GET(request: Request) {
     WHERE user_id = ? AND status = 'ACTIVE' AND expires_at > datetime('now')
     ORDER BY created_at DESC LIMIT 1
   `).bind(user.id).first<Record<string, unknown>>();
-  return Response.json({ reservation });
+  return Response.json({ reservation }, { headers });
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return Response.json({ error: "Origem da requisição não permitida." }, { status: 403 });
+  }
   const db = await getDatabase();
   if (!db) {
     return Response.json({ error: "Compras indisponíveis neste ambiente." }, { status: 503 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ImagePlus, Link2, LockKeyhole, Upload } from "lucide-react";
+import { ArrowLeft, ImagePlus, Link2, LockKeyhole, Tag, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { CELL_SIZE } from "@/lib/config/mural";
@@ -38,13 +38,10 @@ function isValidUrl(value: string): boolean {
   }
 }
 
-function internalTitle(file: File): string {
-  return (file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Anúncio").slice(0, 80);
-}
-
 export default function AdvertisementEditor({ area, quote, onBack, onReserve, onPreviewChange }: AdvertisementEditorProps) {
   const [file, setFile] = useState<File | null>(null);
   const [sourceUrl, setSourceUrl] = useState("");
+  const [title, setTitle] = useState("");
   const [destinationUrl, setDestinationUrl] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -72,13 +69,14 @@ export default function AdvertisementEditor({ area, quote, onBack, onReserve, on
   async function handleReserve() {
     setError("");
     if (!file || !sourceUrl) return setError("Escolha uma imagem para o seu espaço.");
+    if (!title.trim()) return setError("Informe o nome que aparecerá no anúncio.");
     if (!isValidUrl(destinationUrl.trim())) return setError("Informe um link público usando HTTPS.");
     setPending(true);
     try {
       await onReserve({
         ...area,
         id: crypto.randomUUID(),
-        title: internalTitle(file),
+        title: title.trim(),
         description: "",
         destinationUrl: destinationUrl.trim(),
         imageUrl: sourceUrl,
@@ -112,6 +110,10 @@ export default function AdvertisementEditor({ area, quote, onBack, onReserve, on
         }} />
       </label>
       <div className="editor-fields">
+        <label><span className="field-label-icon"><Tag size={13} /> Nome do anúncio</span>
+          <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ex.: Noctral Spy" maxLength={80} autoComplete="organization" />
+          <small>Este nome aparece no mural e no seu dashboard.</small>
+        </label>
         <label><span className="field-label-icon"><Link2 size={13} /> Link de destino</span>
           <input value={destinationUrl} onChange={(event) => setDestinationUrl(event.target.value)} placeholder="https://seusite.com" inputMode="url" />
         </label>

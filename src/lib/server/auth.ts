@@ -72,6 +72,20 @@ export function getCookie(request: Request, name: string): string | null {
   return null;
 }
 
+/** Reject browser-initiated cross-site mutations while keeping server-to-server calls usable. */
+export function isSameOriginMutation(request: Request): boolean {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") return false;
+
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 export async function createSession(db: D1DatabaseBinding, userId: string): Promise<{ token: string; expiresAt: string }> {
   const token = bytesToBase64Url(randomBytes(32));
   const expiresAtDate = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);

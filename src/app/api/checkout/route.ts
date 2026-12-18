@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { getAuthenticatedUser } from "@/lib/server/auth";
+import { getAuthenticatedUser, isSameOriginMutation } from "@/lib/server/auth";
 import { caktoIdempotencyKey } from "@/lib/domain/payment-outcome";
 import { createCaktoOffer } from "@/lib/server/cakto";
 import { expireReservations, getDatabase } from "@/lib/server/database";
@@ -19,6 +19,9 @@ type CheckoutRow = {
 };
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return Response.json({ error: "Origem da requisição não permitida." }, { status: 403 });
+  }
   const db = await getDatabase();
   if (!db) return Response.json({ error: "Pagamento indisponível." }, { status: 503 });
   const user = await getAuthenticatedUser(request, db);
